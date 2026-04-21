@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+import "dotenv/config";
+import { Command } from "commander";
+import { readFileSync } from "node:fs";
+import { createPipeline, type PipelineOptions } from "./pipeline.js";
+import {
+  PROMPT_AGGRESSIVE,
+  PROMPT_CODE,
+  PROMPT_CONSERVATIVE,
+  PROMPT_MINIMAL,
+} from "./compressor/index.js";
+
+const PROMPT_MAP: Record<string, string> = {
+  code: PROMPT_CODE,
+  aggressive: PROMPT_AGGRESSIVE,
+  conservative: PROMPT_CONSERVATIVE,
+  minimal: PROMPT_MINIMAL,
+};
+
+const program = new Command()
+  .name("tshrink")
+  .description("Optimize LLM prompts — translate to English, compress, save tokens")
+  .version("0.1.0")
+  .argument("[prompt]", "prompt text to optimize (reads stdin if omitted)")
+  .option("-f, --file <path>", "read prompt from a file")
+  .option("-s, --strategy <name>", "compression strategy: code, aggressive, conservative, minimal", "code")
+  .option("--no-llm", "skip LLM compression (rules only)")
+  .option("--no-translate", "skip language translation")
+  .option("--no-concise", "skip 'be concise' suffix")
+  .option("--shorthand", "enable shorthand abbreviation (off by default)")
+  .option("-v, --verbose", "show pipeline stages and token counts")
+  .option("--json", "output full result as JSON")
+  .option("-c, --copy", "copy result to clipboard (macOS/Linux)")
+  .action(run);
+
+async function readInput(prompt: string | undefined, file: string | undefined): Promise<string> {
+  if (file) {
+    return readFileSync(file, "utf-8").trim();
+  }
+
+  if (prompt) {
+    return prompt;
+  }
+
+  if (!process.stdin.isTTY) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) {
+      chunks.push(chunk as Buffer);
+    }
+    return Buffer.concat(chunks).toString("utf-8").trim();
+  }
+
+  program.error("No input provided. Pass a prompt as an argument, pipe via stdin, or use --file.");
+  return "";
+}
+
+async function run(prompt: string | undefined, opts: Record<string, unknown>) {
+  const input = await readInput(prompt, opts.file as string | undefined);
+
+  if (!input) {
+    program.error("Empty input.");
+    return;
+  }
+
+  const strategyName = (opts.strategy as string) ?? "code";
+  const systemPrompt = PROMPT_MAP[strategyName];
+  if (!systemPrompt) {
+    program.error(`Unknown strategy "${strategyName}". Choose: ${Object.keys(PROMPT_MAP).join(", ")}`);
+    return;
+  }
+
+  const pipeline = createPipeline({
+    llmSystemPrompt: systemPrompt,
+    minCompressionRatio: 0.25,
+  });
+
+  const pipelineOpts: PipelineOptions = {
+    skipLlm: opts.llm === false,
+    skipTranslation: opts.translate === false,
+    skipConcise: opts.concise === false,
+    skipShorthand: opts.shorthand ? false : undefined,
+  };
+
+  if (opts.verbose) {
+    process.stderr.write(`\n  ⚙️  Strategy: ${strategyName}\n`);
+    process.stderr.write(`  📝 Input: ${input.length} chars\n\n`);
+  }
+
+  const result = await pipeline.optimize(input, pipelineOpts);
+
+  if (opts.json) {
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+
+  if (opts.verbose) {
+    const tokKey = "tiktoken/o200k_base";
+    process.stderr.write("  Stage                          │ Tokens (o200k)\n");
+    process.stderr.write("  ───────────────────────────────┼───────────────\n");
+    for (const stage of result.stages) {
+      const name = stage.name.padEnd(32);
+      const tok = String(stage.tokenCounts[tokKey]).padStart(6);
+      process.stderr.write(`  ${name}│ ${tok}\n`);
+    }
+    process.stderr.write("  ───────────────────────────────┼───────────────\n");
+
+    const savings = result.totalSavings[tokKey];
+    const lang = result.detectedLang.language;
+    process.stderr.write(`  🌍 Detected: ${lang}  💰 Savings: ${savings}%\n`);
+
+    if (result.rulesApplied.length > 0) {
+      process.stderr.write(`  ✂️  Rules: ${result.rulesApplied.join(", ")}\n`);
+    }
+    process.stderr.write("\n");
+  }
+
+  process.stdout.write(result.final);
+
+  if (opts.copy) {
+    try {
+      const { execSync } = await import("node:child_process");
+      const cmd = process.platform === "darwin" ? "pbcopy" : "xclip -selection clipboard";
+      execSync(cmd, { input: result.final });
+      if (opts.verbose) {
+        process.stderr.write("  📋 Copied to clipboard.\n\n");
+      }
+    } catch {
+      process.stderr.write("  ⚠️  Clipboard copy failed (pbcopy/xclip not available).\n\n");
+    }
+  }
+
+  if (process.stdout.isTTY && !opts.json) {
+    process.stdout.write("\n");
+  }
+}
+
+program.parse();

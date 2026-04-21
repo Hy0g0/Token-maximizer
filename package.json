@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "description": "Reduce LLM API costs by translating to English and compressing prompts",
   "type": "module",
+  "bin": {
+    "tshrink": "./dist/src/cli.js"
+  },
   "scripts": {
+    "build": "tsc",
     "bench:density": "tsx benchmarks/density-audit.ts",
     "bench:roundtrip": "tsx benchmarks/round-trip.ts",
     "bench:langs": "tsx benchmarks/lang-selection.ts",
@@ -21,6 +25,7 @@
     "typescript": "^5"
   },
   "dependencies": {
+    "commander": "^14.0.3",
     "dotenv": "^16",
     "tiktoken": "^1"
   }

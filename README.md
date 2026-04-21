@@ -107,9 +107,54 @@ git clone https://github.com/your-user/Token-maximizer.git
 cd Token-maximizer
 npm install
 cp .env.example .env
+npm run build
+npm link          # makes 'tshrink' available globally
 ```
 
-### Run Benchmarks
+### 💻 CLI Usage
+
+```bash
+# Optimize a prompt directly
+tshrink "Could you please write a Python function that sorts a list? Thanks!"
+
+# Pipe from stdin
+echo "Explain how async/await works in JavaScript" | tshrink
+
+# Read from file
+tshrink -f prompt.txt
+
+# Verbose mode — see every pipeline stage
+tshrink -v "Please refactor this function to use dependency injection"
+
+# JSON output for programmatic use
+tshrink --json "Explain React hooks"
+
+# Copy optimized prompt to clipboard
+tshrink -c "Write unit tests for my auth module"
+
+# Rules-only (no LLM, fast)
+tshrink --no-llm "Could you please explain the difference between let and const?"
+
+# Choose compression strategy
+tshrink -s conservative "Please write a REST API for user management"
+tshrink -s aggressive "I was wondering if you could help me debug this issue"
+```
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `-s, --strategy <name>` | `code` (default), `aggressive`, `conservative`, `minimal` |
+| `-v, --verbose` | Show pipeline stages and token counts |
+| `--json` | Output full result as JSON |
+| `-f, --file <path>` | Read prompt from file |
+| `-c, --copy` | Copy result to clipboard |
+| `--no-llm` | Skip LLM compression (rules only, instant) |
+| `--no-translate` | Skip language translation |
+| `--no-concise` | Skip "be concise" suffix |
+| `--shorthand` | Enable shorthand abbreviation |
+
+### 🧪 Run Benchmarks
 
 ```bash
 # 🧪 Full compression pipeline benchmark
@@ -139,6 +184,7 @@ npm run report
 
 ```
 src/
+  cli.ts                   # 💻 CLI entry point (tshrink)
   pipeline.ts              # 🔄 Main optimization pipeline
   detector.ts              # 🔍 Language detection (LibreTranslate /detect)
   compressor/
@@ -184,7 +230,7 @@ Full results are in [`results/REPORT.md`](results/REPORT.md).
 - [x] 🏋️ Phase 2.6 — Lightweight model (qwen2.5:0.5b, 397MB) for pipeline
 - [x] 🎛️ Phase 2.7 — Parameter tuning ([results](results/COMPARISONS.md))
 - [x] 🎯 Phase 2.8 — "Be concise" stage + code-aware defaults
-- [ ] 💻 Phase 3 — CLI tool (`tshrink`)
+- [x] 💻 Phase 3 — CLI tool (`tshrink`)
 - [ ] 🧩 Phase 4 — VS Code / Cursor extension
 - [ ] 🔁 Phase 5 — Recursive conversation summarizer
 
