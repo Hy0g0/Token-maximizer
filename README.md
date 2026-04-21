@@ -1,2 +1,201 @@
-# Token-maximizer
-Middleware for token optimization in cursor or other AI tools
+<div align="center">
+
+# 🧠 TokenMaximizer
+
+### 💸 Save tokens. Cut costs. Keep the meaning.
+
+**An open-source prompt optimizer that reduces LLM API costs through
+automatic translation to English and intelligent prompt compression.**
+
+[![Status](https://img.shields.io/badge/status-in%20development-orange)](https://github.com)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+
+</div>
+
+---
+
+## ❓ Why?
+
+We ran benchmarks across 12 languages and 3 tokenizers. The results were clear:
+
+| Language | Extra tokens vs English (GPT-4o) |
+|----------|----------------------------------|
+| 🇸🇦 Arabic | +21% |
+| 🇨🇳 Chinese | +25% |
+| 🇪🇸 Spanish / 🇧🇷 Portuguese | +36% |
+| 🇩🇪 German | +46% |
+| 🇫🇷 French | +50% |
+| 🇷🇺 Russian | +54% |
+| 🇹🇷 Turkish | +57% |
+| 🇮🇳 Hindi | +71% |
+| 🇯🇵 Japanese | +93% |
+
+**🏆 English is the most token-efficient language for every major LLM tokenizer.**
+Non-English users overpay by 21–93% on every API call.
+
+On top of that, most prompts contain filler — politeness markers, redundant qualifiers,
+verbose constructions — that cost tokens without adding meaning.
+
+TokenMaximizer fixes both problems.
+
+---
+
+## ⚙️ How It Works
+
+```
+User prompt (any language)
+        │
+        ▼
+  🔍 Detect        Language detection (LibreTranslate)
+        │
+        ▼
+  🌐 Translate     Non-English → English (LibreTranslate / Ollama)
+        │
+        ▼
+  ✂️ Rules          Strip filler, politeness, verbose constructions
+        │
+        ▼
+  🤖 LLM Compress  AI-powered rewrite (code-aware, 25% safety floor)
+        │
+        ▼
+  🎯 Be Concise    Append output-reduction instruction
+        │
+        ▼
+  ✅ Optimized English prompt (fewer tokens, same meaning)
+```
+
+### 📊 Benchmark Results (qwen2.5:0.5b — 397MB)
+
+**Scale test — 150 real Stack Overflow questions:**
+
+| Metric | Value |
+|--------|-------|
+| 📥 Mean input token savings | **40%** |
+| 📏 Mean semantic similarity | **85.5%** |
+| 🛡️ Safety floor activations | 6% of prompts |
+| 📉 Total tokens saved (input + "be concise" output) | **~60%** |
+
+**Multi-language pipeline test:**
+
+| Source Language | Avg Token Savings | Semantic Similarity |
+|----------------|-------------------|---------------------|
+| 🇬🇧 English | 52% | 80% |
+| 🇫🇷 French | 74% | 60% |
+| 🇪🇸 Spanish | 65% | 57% |
+| 🇩🇪 German | 65% | 54% |
+| 🇷🇺 Russian | 66% | 50% |
+
+> 💡 The entire pipeline runs on a **397MB model** — no cloud APIs needed.
+> The "be concise" suffix alone cuts output tokens by **60%+**.
+> See [`results/COMPARISONS.md`](results/COMPARISONS.md) for all experiments.
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- **Node.js 20+**
+- **Ollama** running locally with models pulled (`ollama pull qwen2.5:0.5b` + `ollama pull nomic-embed-text`)
+- **LibreTranslate** (optional, for translation): `docker run -d -p 5000:5000 libretranslate/libretranslate`
+
+### Install
+
+```bash
+git clone https://github.com/your-user/Token-maximizer.git
+cd Token-maximizer
+npm install
+cp .env.example .env
+```
+
+### Run Benchmarks
+
+```bash
+# 🧪 Full compression pipeline benchmark
+npm run bench:compress
+
+# 🔬 A/B test compression prompt strategies
+npm run bench:ab
+
+# 💻 Code-focused compression test
+npm run bench:code
+
+# 📦 Large-scale test (150 Stack Overflow questions)
+npm run bench:scale
+
+# 📈 Phase 1 research benchmarks
+npm run bench:density
+npm run bench:roundtrip
+npm run bench:langs
+
+# 📝 Generate markdown report with charts
+npm run report
+```
+
+---
+
+## 🏗️ Architecture
+
+```
+src/
+  pipeline.ts              # 🔄 Main optimization pipeline
+  detector.ts              # 🔍 Language detection (LibreTranslate /detect)
+  compressor/
+    rules.ts               # ✂️ Rule-based filler stripping (deterministic)
+    llm.ts                 # 🤖 LLM-powered compression (code-aware prompt)
+    shorthand.ts           # ⚡ Abbreviation/shorthand (optional, off by default)
+  tokenizers/
+    tiktoken.ts            # 🪙 OpenAI tokenizer (local WASM)
+    ollama.ts              # 🦙 Ollama model tokenizer
+  translators/
+    libretranslate.ts      # 🌐 LibreTranslate (dedicated translation)
+    ollama.ts              # 🦙 Ollama LLM translation (fallback)
+  embeddings/
+    ollama.ts              # 📐 Embedding vectors for similarity scoring
+  similarity.ts            # 📏 Cosine similarity
+  config.ts                # ⚙️ Environment config
+benchmarks/                # 🧪 All benchmark scripts
+corpus/                    # 📄 Test prompts
+results/                   # 📊 Benchmark output + reports
+```
+
+---
+
+## 🔬 Research: Why Not Translate Away From English?
+
+Our Phase 1 research tested the popular hypothesis that Chinese characters
+encode more meaning per token, so translating *to* Chinese would save tokens.
+
+**❌ The data disproved this.** While Chinese uses 69% fewer characters,
+BPE tokenizers are so heavily optimized for English that Chinese text
+actually costs 22–68% *more* tokens. This held true across tiktoken
+(OpenAI), and qwen2.5's native tokenizer.
+
+Full results are in [`results/REPORT.md`](results/REPORT.md).
+
+---
+
+## 🗺️ Roadmap
+
+- [x] 🔬 Phase 1 — Benchmarking & research (hypothesis disproven)
+- [x] 🔄 Phase 2 — Translation + compression pipeline
+- [x] ⚡ Phase 2.5 — Shorthand compression (LLM abbreviation)
+- [x] 🏋️ Phase 2.6 — Lightweight model (qwen2.5:0.5b, 397MB) for pipeline
+- [x] 🎛️ Phase 2.7 — Parameter tuning ([results](results/COMPARISONS.md))
+- [x] 🎯 Phase 2.8 — "Be concise" stage + code-aware defaults
+- [ ] 💻 Phase 3 — CLI tool (`tshrink`)
+- [ ] 🧩 Phase 4 — VS Code / Cursor extension
+- [ ] 🔁 Phase 5 — Recursive conversation summarizer
+
+---
+
+## 📜 License
+
+MIT
+
+<div align="center">
+
+*🌍 Built with the belief that you shouldn't pay more tokens just because you don't speak English.*
+
+</div>

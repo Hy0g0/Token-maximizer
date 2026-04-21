@@ -1,0 +1,211 @@
+import { detectLanguage, type DetectResult } from "./detector.js";
+import { createLibreTranslator } from "./translators/libretranslate.js";
+import { createOllamaTranslator } from "./translators/ollama.js";
+import {
+  createRulesCompressor,
+  createLlmCompressor,
+  createShorthandCompressor,
+  PROMPT_CODE,
+} from "./compressor/index.js";
+import { createTiktokenTokenizer } from "./tokenizers/tiktoken.js";
+import type { Translator, Tokenizer } from "./types.js";
+import type { Compressor } from "./compressor/index.js";
+
+export interface PipelineOptions {
+  skipLlm?: boolean;
+  skipShorthand?: boolean;
+  skipTranslation?: boolean;
+  skipConcise?: boolean;
+}
+
+export interface PipelineConfig {
+  llmSystemPrompt?: string;
+  /** Minimum ratio of compressed/original tokens (0-1). Below this, LLM result is rejected. Default: 0.25 */
+  minCompressionRatio?: number;
+  /** Suffix appended to the final prompt to request concise LLM output. Set to empty string to disable. */
+  conciseSuffix?: string;
+}
+
+const DEFAULT_CONCISE_SUFFIX = "\n\nBe concise.";
+
+export interface PipelineStage {
+  name: string;
+  text: string;
+  tokenCounts: Record<string, number>;
+}
+
+export interface PipelineResult {
+  original: string;
+  detectedLang: DetectResult;
+  stages: PipelineStage[];
+  final: string;
+  totalSavings: Record<string, number>;
+  rulesApplied: string[];
+}
+
+async function countTokens(
+  tokenizers: Tokenizer[],
+  text: string,
+): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const tok of tokenizers) {
+    counts[tok.name] = await tok.countTokens(text);
+  }
+  return counts;
+}
+
+export function createPipeline(config?: PipelineConfig) {
+  const tokenizers: Tokenizer[] = [
+    createTiktokenTokenizer("cl100k_base"),
+    createTiktokenTokenizer("o200k_base"),
+  ];
+
+  let translator: Translator;
+  let translatorReady: Promise<void>;
+
+  // Try LibreTranslate first, fall back to Ollama
+  translatorReady = (async () => {
+    try {
+      const libre = createLibreTranslator();
+      await libre.translate("test", "en", "fr");
+      translator = libre;
+    } catch {
+      translator = createOllamaTranslator();
+    }
+  })();
+
+  const rulesCompressor = createRulesCompressor();
+  const llmCompressor = createLlmCompressor(undefined, config?.llmSystemPrompt ?? PROMPT_CODE);
+  const shorthandCompressor = createShorthandCompressor();
+
+  return {
+    async optimize(
+      text: string,
+      options: PipelineOptions = {},
+    ): Promise<PipelineResult> {
+      await translatorReady;
+
+      const stages: PipelineStage[] = [];
+      const tokNames = tokenizers.map((t) => t.name);
+
+      // Stage 0: Original
+      const originalCounts = await countTokens(tokenizers, text);
+      stages.push({ name: "original", text, tokenCounts: originalCounts });
+
+      let current = text;
+
+      // Stage 1: Detect & translate to English
+      const detected = await detectLanguage(text);
+      if (!options.skipTranslation && detected.language !== "en") {
+        const translated = await translator.translate(
+          text,
+          detected.language,
+          "en",
+        );
+        const translatedCounts = await countTokens(tokenizers, translated);
+        stages.push({
+          name: `translated (${detected.language}→en)`,
+          text: translated,
+          tokenCounts: translatedCounts,
+        });
+        current = translated;
+      }
+
+      // Stage 2: Rule-based compression
+      const ruleResult = await rulesCompressor.compress(current);
+      const ruleCounts = await countTokens(tokenizers, ruleResult.text);
+      stages.push({
+        name: "rule-compressed",
+        text: ruleResult.text,
+        tokenCounts: ruleCounts,
+      });
+      current = ruleResult.text;
+
+      // Stage 3: LLM compression (optional, with safety floor)
+      if (!options.skipLlm) {
+        const llmResult = await llmCompressor.compress(current);
+        const llmCounts = await countTokens(tokenizers, llmResult.text);
+        const tok0 = tokNames[0];
+        const origTok = originalCounts[tok0];
+        const llmTok = llmCounts[tok0];
+        const ratio = origTok > 0 ? llmTok / origTok : 1;
+        const minRatio = config?.minCompressionRatio ?? 0.25;
+
+        if (ratio >= minRatio && llmTok < stages[stages.length - 1].tokenCounts[tok0]) {
+          stages.push({
+            name: "llm-compressed",
+            text: llmResult.text,
+            tokenCounts: llmCounts,
+          });
+          current = llmResult.text;
+        } else {
+          const prevCounts = stages[stages.length - 1].tokenCounts;
+          const reason = ratio < minRatio
+            ? `too aggressive, ${Math.round(ratio * 100)}% < ${Math.round(minRatio * 100)}% floor`
+            : "no gain";
+          stages.push({
+            name: `llm-compressed (skipped: ${reason})`,
+            text: current,
+            tokenCounts: prevCounts,
+          });
+        }
+      }
+
+      // Stage 4: Shorthand abbreviation (off by default — set skipShorthand: false to enable)
+      if (!(options.skipShorthand ?? true)) {
+        const shortResult = await shorthandCompressor.compress(current);
+        const shortCounts = await countTokens(tokenizers, shortResult.text);
+        const prevCounts = stages[stages.length - 1].tokenCounts;
+        const tok0 = tokNames[0];
+        if (shortCounts[tok0] < prevCounts[tok0]) {
+          stages.push({
+            name: "shorthand",
+            text: shortResult.text,
+            tokenCounts: shortCounts,
+          });
+          current = shortResult.text;
+        } else {
+          stages.push({
+            name: "shorthand (skipped, no gain)",
+            text: current,
+            tokenCounts: prevCounts,
+          });
+        }
+      }
+
+      // Stage 5: "Be concise" suffix (on by default)
+      if (!options.skipConcise) {
+        const suffix = config?.conciseSuffix ?? DEFAULT_CONCISE_SUFFIX;
+        if (suffix) {
+          const conciseText = current + suffix;
+          const conciseCounts = await countTokens(tokenizers, conciseText);
+          stages.push({
+            name: "concise-suffix",
+            text: conciseText,
+            tokenCounts: conciseCounts,
+          });
+          current = conciseText;
+        }
+      }
+
+      // Compute total savings
+      const finalCounts = stages[stages.length - 1].tokenCounts;
+      const totalSavings: Record<string, number> = {};
+      for (const name of tokNames) {
+        const orig = originalCounts[name];
+        const fin = finalCounts[name];
+        totalSavings[name] =
+          orig > 0 ? Math.round((1 - fin / orig) * 100) : 0;
+      }
+
+      return {
+        original: text,
+        detectedLang: detected,
+        stages,
+        final: current,
+        totalSavings,
+        rulesApplied: ruleResult.removals,
+      };
+    },
+  };
+}

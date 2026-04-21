@@ -1,0 +1,14 @@
+# Explain quantum computing
+Explain quantum computing to someone with a basic understanding of classical computing. Cover qubits, superposition, entanglement, and quantum gates. Use analogies where possible and explain why quantum computers are better suited for certain problems like cryptography and molecular simulation.
+---
+# Compare economic systems
+Compare capitalism, socialism, and mixed economies. Discuss the role of government, private ownership, market mechanisms, wealth distribution, and innovation incentives in each system. Provide real-world examples of countries that lean toward each model and discuss the trade-offs involved.
+---
+# History of the internet
+Provide a concise history of the internet from ARPANET to the modern web. Cover key milestones including TCP/IP, DNS, the World Wide Web, the dot-com bubble, Web 2.0, social media, cloud computing, and the current era of AI-powered services. Keep it factual and chronological.
+---
+# Climate change mitigation
+What are the most effective strategies for mitigating climate change at both individual and systemic levels? Discuss renewable energy transition, carbon capture, dietary changes, transportation reform, policy mechanisms like carbon taxes, and the role of international agreements like the Paris Accord.
+---
+# Summarize a research paper
+Summarize the key findings, methodology, and implications of a research paper about the effects of sleep deprivation on cognitive performance. The study followed 200 participants over 4 weeks, measuring reaction time, working memory, and decision-making accuracy under varying sleep conditions ranging from 4 to 9 hours per night.

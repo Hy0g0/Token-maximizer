@@ -1,0 +1,14 @@
+# Short story opening
+Write the opening paragraph of a noir detective story set in a rain-soaked Tokyo alley in 2045. The protagonist is a retired AI ethics researcher who now works as a private investigator. Establish mood, setting, and character voice. Use vivid sensory details and a world-weary tone.
+---
+# Product description
+Write a compelling product description for a premium wireless noise-canceling headphone designed for audiophiles and remote workers. Highlight the 40-hour battery life, spatial audio, adaptive noise cancellation, and hand-stitched leather ear cushions. The tone should be luxurious but not pretentious.
+---
+# Persuasive email
+Draft a persuasive email to a potential investor for a startup that converts food waste into biodegradable packaging material. The company has a working prototype, two pilot customers, and is seeking a seed round of 1.5 million dollars. The email should be concise, data-driven, and end with a clear call to action.
+---
+# Poetry prompt
+Write a haiku sequence (three connected haiku) about the passage of time as observed through a single cherry blossom tree across spring, summer, and winter. Each haiku should stand alone but together they should tell a cohesive story of growth, fullness, and rest.
+---
+# Dialogue scene
+Write a dialogue-heavy scene between two old friends meeting at a coffee shop after ten years apart. One has become very successful but unhappy; the other lives simply but contentedly. Reveal their emotional states through subtext and body language rather than explicit statements. Keep it under 300 words.

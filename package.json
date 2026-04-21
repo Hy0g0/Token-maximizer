@@ -1,0 +1,27 @@
+{
+  "name": "token-maximizer",
+  "version": "0.1.0",
+  "description": "Reduce LLM API costs by translating to English and compressing prompts",
+  "type": "module",
+  "scripts": {
+    "bench:density": "tsx benchmarks/density-audit.ts",
+    "bench:roundtrip": "tsx benchmarks/round-trip.ts",
+    "bench:langs": "tsx benchmarks/lang-selection.ts",
+    "bench:all": "npm run bench:density && npm run bench:roundtrip && npm run bench:langs",
+    "bench:compress": "tsx benchmarks/compression-test.ts",
+    "bench:ab": "tsx benchmarks/ab-test.ts",
+    "bench:code": "tsx benchmarks/code-test.ts",
+    "bench:scale": "tsx benchmarks/scale-test.ts",
+    "report": "tsx benchmarks/generate-report.ts"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "tsx": "^4",
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "dotenv": "^16",
+    "tiktoken": "^1"
+  }
+}

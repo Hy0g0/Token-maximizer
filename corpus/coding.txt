@@ -1,0 +1,14 @@
+# Refactor extract method
+Refactor the following function by extracting the validation logic into a separate helper method. Ensure the extracted method is reusable and has proper error handling. The function currently validates email format, checks password strength, and verifies the username is not taken.
+---
+# Debug async race condition
+I have a race condition in my Node.js application. Two concurrent requests are reading and writing to the same database row. The first request reads the balance, subtracts an amount, and writes it back. The second request does the same thing before the first write completes. How do I fix this using optimistic locking or transactions?
+---
+# Design a REST API
+Design a RESTful API for a task management application. It should support creating, reading, updating, and deleting tasks. Each task has a title, description, status (todo, in_progress, done), priority (low, medium, high), an assignee, and timestamps. Include proper HTTP methods, status codes, and pagination for the list endpoint.
+---
+# Write unit tests
+Write comprehensive unit tests for a shopping cart module that supports adding items, removing items, applying percentage-based discount codes, calculating subtotal, tax, and total. Edge cases to cover: empty cart, duplicate items, expired discount codes, negative quantities, and items with zero price.
+---
+# Explain Big O complexity
+Explain the time and space complexity of merge sort versus quicksort. When would you prefer one over the other? Discuss best case, worst case, and average case for both algorithms. Include a brief explanation of why quicksort is often faster in practice despite having a worse worst-case complexity.
