@@ -17,10 +17,18 @@ const PROMPT_MAP: Record<string, string> = {
   minimal: PROMPT_MINIMAL,
 };
 
+// __TSHRINK_VERSION__ is replaced at bundle time by esbuild --define.
+// Falls back to env / "dev" when running via tsx without bundling.
+declare const __TSHRINK_VERSION__: string;
+const VERSION =
+  typeof __TSHRINK_VERSION__ !== "undefined"
+    ? __TSHRINK_VERSION__
+    : process.env.npm_package_version ?? "dev";
+
 const program = new Command()
   .name("tshrink")
   .description("Optimize LLM prompts — translate to English, compress, save tokens")
-  .version("0.1.0")
+  .version(VERSION)
   .argument("[prompt]", "prompt text to optimize (reads stdin if omitted)")
   .option("-f, --file <path>", "read prompt from a file")
   .option("-s, --strategy <name>", "compression strategy: code, aggressive, conservative, minimal", "code")

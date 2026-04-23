@@ -36,7 +36,8 @@ const renamed = [];
 for (const file of readdirSync(outDir)) {
   if (!file.startsWith("token-maximizer-")) continue;
   const suffix = file.replace("token-maximizer-", "");
-  const newName = `tshrink-v${version}-${suffix}`;
+  // Unversioned filenames keep `releases/latest/download/<file>` URLs stable.
+  const newName = `tshrink-${suffix}`;
   renameSync(join(outDir, file), join(outDir, newName));
   renamed.push(newName);
 }
