@@ -1,6 +1,6 @@
 {
   "name": "token-maximizer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Reduce LLM API costs by translating to English and compressing prompts",
   "type": "module",
   "bin": {

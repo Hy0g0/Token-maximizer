@@ -36,3 +36,15 @@ jobs:
           echo "Output: $OUT"
           echo "$OUT" | grep -q "Refactor my code" || (echo "Bundle output unexpected" && exit 1)
           echo "$OUT" | grep -q "Be concise" || (echo "Concise suffix missing" && exit 1)
+
+      - name: Install extension dependencies
+        working-directory: extension
+        run: npm ci
+
+      - name: Typecheck extension
+        working-directory: extension
+        run: npx tsc --noEmit
+
+      - name: Build VS Code extension
+        working-directory: extension
+        run: npm run build
