@@ -120,7 +120,18 @@ chmod +x tshrink && ./tshrink --help
 npm install -g https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink.tgz
 ```
 
-#### Option C — From source (for development)
+#### Option C — VS Code / Cursor extension
+
+```bash
+curl -LO https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink-vscode.vsix
+code   --install-extension tshrink-vscode.vsix    # VS Code
+cursor --install-extension tshrink-vscode.vsix    # Cursor
+```
+
+Then open the command palette (`⌘⇧P` / `Ctrl+Shift+P`) and search for **TokenMaximizer**.
+See [`extension/README.md`](extension/README.md) for the full command list and settings.
+
+#### Option D — From source (for development)
 
 ```bash
 git clone git@github.com:Hy0g0/Token-maximizer.git
@@ -237,6 +248,11 @@ hooks/
 scripts/
   build-tarball.mjs        # 📦 Builds the distributable npm tarball
   build-binaries.mjs       # 🖥️  Builds standalone binaries via @yao-pkg/pkg
+extension/
+  src/extension.ts         # 🧩 VS Code / Cursor extension entry
+  esbuild.config.mjs       # 📦 Bundles extension to a single .cjs
+  package.json             # Extension manifest (commands, settings, menus)
+  README.md                # Marketplace listing
 .github/workflows/
   ci.yml                   # 🤖 Test + typecheck on every PR/push
   release.yml              # 🚀 Auto-release on package.json version bump
@@ -247,6 +263,25 @@ results/                   # 📊 Benchmark output + reports
 ---
 
 ## 🔌 Integrations
+
+### 🧩 VS Code / Cursor extension
+
+Install the `.vsix` from the [latest release](https://github.com/Hy0g0/Token-maximizer/releases/latest):
+
+```bash
+curl -LO https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink-vscode.vsix
+code   --install-extension tshrink-vscode.vsix    # VS Code
+cursor --install-extension tshrink-vscode.vsix    # Cursor
+```
+
+Then use the command palette:
+
+- `TokenMaximizer: Compress Selection` — replace the selection with the optimized version
+- `TokenMaximizer: Compress Entire File`
+- `TokenMaximizer: Preview Selection` — side-by-side webview with per-stage token counts
+- `TokenMaximizer: Copy Optimized Selection to Clipboard`
+
+A status bar item shows the live token count of your selection (or the whole file). Click it for a quick action menu. Defaults are fully offline (rules + concise suffix only); flip `tshrink.skipLlm` / `tshrink.skipTranslation` in settings to opt into the LLM and translation stages. Full details in [`extension/README.md`](extension/README.md).
 
 ### Claude Code Hook
 
@@ -328,9 +363,10 @@ Runs on every PR and push to `main`:
 The single source of truth for the version is the `version` field in `package.json`. The release pipeline:
 
 1. **On every push to `main`** — diffs the new vs previous `package.json`. If the version changed, a release is triggered.
-2. **Builds three artifact types** (filenames are unversioned so `releases/latest/download/...` URLs stay stable):
+2. **Builds four artifact types** (filenames are unversioned so `releases/latest/download/...` URLs stay stable):
    - 📦 npm-installable tarball (~40 KB) — `tshrink.tgz`
    - 🖥️  Standalone binaries (~50–65 MB each) — `tshrink-{macos,linux}-{x64,arm64}` and `tshrink-win-x64.exe`, built with `@yao-pkg/pkg`
+   - 🧩 VS Code / Cursor extension (~17 KB) — `tshrink-vscode.vsix`
 3. **Tags & publishes**:
    - Creates a git tag `vX.Y.Z`
    - Creates a GitHub Release with all artifacts attached and ready-to-paste install commands
@@ -368,8 +404,9 @@ npm run package:all        # all of the above
 - [x] 💻 Phase 3 — CLI tool (`tshrink`)
 - [x] 🔌 Phase 3.5 — Claude Code hook + shell integration
 - [x] 🚀 Phase 4.1 — CI (tests + typecheck) + CD (auto-release on `package.json` version bump)
-- [ ] 🧩 Phase 4 — VS Code / Cursor extension
+- [x] 🧩 Phase 4 — VS Code / Cursor extension ([details](extension/README.md))
 - [ ] 🔁 Phase 5 — Recursive conversation summarizer
+- [ ] 🛒 Phase 5.1 — Publish extension to the VS Code marketplace + Open VSX
 
 ---
 

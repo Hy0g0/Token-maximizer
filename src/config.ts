@@ -10,13 +10,29 @@ export interface Config {
   libreTranslateUrl: string;
 }
 
+let overrides: Partial<Config> = {};
+
+/**
+ * Override one or more config values at runtime. Useful for embedding the
+ * pipeline in environments that don't read from process.env (e.g. the VS Code
+ * extension, where settings come from `workspace.getConfiguration`).
+ */
+export function setConfig(partial: Partial<Config>): void {
+  overrides = { ...overrides, ...partial };
+}
+
+/** Reset all runtime overrides — primarily for tests. */
+export function resetConfig(): void {
+  overrides = {};
+}
+
 export function getConfig(): Config {
   return {
-    ollamaHost: process.env.OLLAMA_HOST ?? "http://localhost:11434",
-    ollamaModel: process.env.OLLAMA_MODEL ?? "qwen2.5:0.5b",
-    ollamaBenchModel: process.env.OLLAMA_BENCH_MODEL ?? "qwen2.5",
-    ollamaEmbedModel: process.env.OLLAMA_EMBED_MODEL ?? "nomic-embed-text",
+    ollamaHost: overrides.ollamaHost ?? process.env.OLLAMA_HOST ?? "http://localhost:11434",
+    ollamaModel: overrides.ollamaModel ?? process.env.OLLAMA_MODEL ?? "qwen2.5:0.5b",
+    ollamaBenchModel: overrides.ollamaBenchModel ?? process.env.OLLAMA_BENCH_MODEL ?? "qwen2.5",
+    ollamaEmbedModel: overrides.ollamaEmbedModel ?? process.env.OLLAMA_EMBED_MODEL ?? "nomic-embed-text",
     libreTranslateUrl:
-      process.env.LIBRETRANSLATE_URL ?? "http://localhost:5000",
+      overrides.libreTranslateUrl ?? process.env.LIBRETRANSLATE_URL ?? "http://localhost:5000",
   };
 }

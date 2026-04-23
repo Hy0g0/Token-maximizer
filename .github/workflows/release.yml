@@ -86,8 +86,23 @@ jobs:
       - name: Build all artifacts (bundle + tarball + binaries)
         run: npm run package:all
 
+      - name: Sync extension version with package.json
+        env:
+          VERSION: ${{ needs.detect-version.outputs.version }}
+        working-directory: extension
+        run: |
+          node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf-8')); p.version='${VERSION}'; fs.writeFileSync('package.json', JSON.stringify(p, null, 2)+'\n');"
+          grep '"version"' package.json | head -1
+
+      - name: Build VS Code extension (.vsix)
+        working-directory: extension
+        run: |
+          npm ci
+          npm run package:vsix
+          ls -lh dist/
+
       - name: List built artifacts
-        run: ls -lh dist/tarball dist/binaries
+        run: ls -lh dist/tarball dist/binaries extension/dist/
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -96,6 +111,7 @@ jobs:
           path: |
             dist/tarball/*.tgz
             dist/binaries/*
+            extension/dist/*.vsix
 
   release:
     name: Tag & publish GitHub Release
@@ -156,6 +172,13 @@ jobs:
             echo "npm install -g https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/tshrink.tgz"
             echo '```'
             echo
+            echo "**VS Code / Cursor extension** (.vsix):"
+            echo
+            echo '```bash'
+            echo "curl -LO https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/tshrink-vscode.vsix"
+            echo "code --install-extension tshrink-vscode.vsix    # or: cursor --install-extension ..."
+            echo '```'
+            echo
             echo "### Assets"
             echo
             echo "| File | Platform |"
@@ -168,6 +191,7 @@ jobs:
                 *linux-arm64*)  plat="Linux (arm64)" ;;
                 *linux-x64*)    plat="Linux (x64)" ;;
                 *win-x64*)      plat="Windows (x64)" ;;
+                *vscode*.vsix)  plat="VS Code / Cursor extension" ;;
                 *.tgz)          plat="npm tarball (cross-platform)" ;;
                 *)              plat="—" ;;
               esac

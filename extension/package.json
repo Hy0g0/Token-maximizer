@@ -1,0 +1,129 @@
+{
+  "name": "tshrink-vscode",
+  "displayName": "TokenMaximizer (tshrink)",
+  "description": "Compress LLM prompts inside VS Code / Cursor — save tokens without losing meaning.",
+  "version": "0.1.0",
+  "publisher": "hy0g0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Hy0g0/Token-maximizer.git",
+    "directory": "extension"
+  },
+  "homepage": "https://github.com/Hy0g0/Token-maximizer#readme",
+  "bugs": "https://github.com/Hy0g0/Token-maximizer/issues",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other", "Formatters"],
+  "keywords": ["llm", "prompt", "token", "openai", "claude", "ollama", "compression"],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "tshrink.compressSelection",
+        "title": "Compress Selection",
+        "category": "TokenMaximizer"
+      },
+      {
+        "command": "tshrink.compressFile",
+        "title": "Compress Entire File",
+        "category": "TokenMaximizer"
+      },
+      {
+        "command": "tshrink.previewSelection",
+        "title": "Preview Compression for Selection",
+        "category": "TokenMaximizer"
+      },
+      {
+        "command": "tshrink.copyOptimized",
+        "title": "Copy Optimized Selection to Clipboard",
+        "category": "TokenMaximizer"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "tshrink.compressSelection",
+          "when": "editorHasSelection",
+          "group": "1_modification"
+        },
+        {
+          "command": "tshrink.previewSelection",
+          "when": "editorHasSelection",
+          "group": "1_modification"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "TokenMaximizer",
+      "properties": {
+        "tshrink.strategy": {
+          "type": "string",
+          "enum": ["code", "aggressive", "conservative", "minimal"],
+          "default": "code",
+          "description": "LLM compression strategy. 'code' is safest for technical prompts."
+        },
+        "tshrink.skipLlm": {
+          "type": "boolean",
+          "default": true,
+          "description": "Skip the LLM compression stage. Off by default — works fully offline. Disable if you have Ollama running locally."
+        },
+        "tshrink.skipTranslation": {
+          "type": "boolean",
+          "default": true,
+          "description": "Skip language detection + translation. On by default — works fully offline. Disable if you have LibreTranslate running locally."
+        },
+        "tshrink.skipConcise": {
+          "type": "boolean",
+          "default": false,
+          "description": "Skip the 'Be concise.' suffix that asks the LLM for shorter responses."
+        },
+        "tshrink.shorthand": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable shorthand abbreviation pass (off by default — unreliable with small models)."
+        },
+        "tshrink.ollamaHost": {
+          "type": "string",
+          "default": "http://localhost:11434",
+          "description": "Ollama API host (used when skipLlm is false)."
+        },
+        "tshrink.ollamaModel": {
+          "type": "string",
+          "default": "qwen2.5:0.5b",
+          "description": "Ollama model used by the compression pipeline."
+        },
+        "tshrink.libreTranslateUrl": {
+          "type": "string",
+          "default": "http://localhost:5000",
+          "description": "LibreTranslate URL (used when skipTranslation is false)."
+        },
+        "tshrink.statusBar.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show token count of selection/file in the status bar."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "package:vsix": "npm run build && vsce package --no-dependencies --out dist/tshrink-vscode.vsix",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3",
+    "esbuild": "^0.25",
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "tiktoken": "^1"
+  }
+}
