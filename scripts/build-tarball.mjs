@@ -56,7 +56,8 @@ for (const file of ["README.md", "LICENSE"]) {
   if (existsSync(src)) copyFileSync(src, join(stagingDir, file));
 }
 
-const tarballName = `tshrink-v${version}.tgz`;
+// Unversioned filename keeps `releases/latest/download/tshrink.tgz` URLs stable.
+const tarballName = `tshrink.tgz`;
 execSync(
   `tar -czf "${join(outDir, tarballName)}" -C "${stagingDir}" .`,
   { stdio: "inherit" },

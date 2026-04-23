@@ -1,6 +1,6 @@
 {
   "name": "token-maximizer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Reduce LLM API costs by translating to English and compressing prompts",
   "type": "module",
   "bin": {
@@ -10,7 +10,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=cjs --outfile=dist/bundle/tshrink.cjs --external:tiktoken --target=node20",
+    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=cjs --outfile=dist/bundle/tshrink.cjs --external:tiktoken --target=node20 --define:__TSHRINK_VERSION__=\"\\\"$npm_package_version\\\"\"",
     "package:tarball": "node scripts/build-tarball.mjs",
     "package:binaries": "node scripts/build-binaries.mjs",
     "package:all": "npm run bundle && npm run package:tarball && npm run package:binaries",

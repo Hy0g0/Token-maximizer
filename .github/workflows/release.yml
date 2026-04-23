@@ -146,14 +146,14 @@ jobs:
             echo
             echo '```bash'
             echo "# macOS (Apple Silicon)"
-            echo "curl -L https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/tshrink-${TAG}-macos-arm64 -o tshrink"
+            echo "curl -L https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/tshrink-macos-arm64 -o tshrink"
             echo "chmod +x tshrink && ./tshrink --help"
             echo '```'
             echo
             echo "**Tarball** (Node.js 20+ required):"
             echo
             echo '```bash'
-            echo "npm install -g https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/tshrink-${TAG}.tgz"
+            echo "npm install -g https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/tshrink.tgz"
             echo '```'
             echo
             echo "### Assets"

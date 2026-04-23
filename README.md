@@ -108,15 +108,16 @@ User prompt (any language)
 Download the binary for your platform from the [latest release](https://github.com/Hy0g0/Token-maximizer/releases/latest):
 
 ```bash
-# macOS (Apple Silicon)
-curl -L https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink-v0.1.0-macos-arm64 -o tshrink
+# macOS (Apple Silicon) — replace the suffix for your platform:
+#   macos-x64 / macos-arm64 / linux-x64 / linux-arm64 / win-x64.exe
+curl -L https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink-macos-arm64 -o tshrink
 chmod +x tshrink && ./tshrink --help
 ```
 
 #### Option B — npm tarball (Node.js 20+ required)
 
 ```bash
-npm install -g https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink-v0.1.0.tgz
+npm install -g https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink.tgz
 ```
 
 #### Option C — From source (for development)
@@ -327,9 +328,9 @@ Runs on every PR and push to `main`:
 The single source of truth for the version is the `version` field in `package.json`. The release pipeline:
 
 1. **On every push to `main`** — diffs the new vs previous `package.json`. If the version changed, a release is triggered.
-2. **Builds three artifact types**:
-   - 📦 npm-installable tarball (~40 KB) — `tshrink-vX.Y.Z.tgz`
-   - 🖥️  Standalone binaries (~50–65 MB each) for macOS (x64+arm64), Linux (x64+arm64) and Windows (x64) — built with `@yao-pkg/pkg`
+2. **Builds three artifact types** (filenames are unversioned so `releases/latest/download/...` URLs stay stable):
+   - 📦 npm-installable tarball (~40 KB) — `tshrink.tgz`
+   - 🖥️  Standalone binaries (~50–65 MB each) — `tshrink-{macos,linux}-{x64,arm64}` and `tshrink-win-x64.exe`, built with `@yao-pkg/pkg`
 3. **Tags & publishes**:
    - Creates a git tag `vX.Y.Z`
    - Creates a GitHub Release with all artifacts attached and ready-to-paste install commands
@@ -349,8 +350,8 @@ You can also trigger a release manually via **Actions → Release → Run workfl
 
 ```bash
 npm run bundle             # esbuild -> dist/bundle/tshrink.cjs (~160 KB)
-npm run package:tarball    # -> dist/tarball/tshrink-vX.Y.Z.tgz
-npm run package:binaries   # -> dist/binaries/tshrink-vX.Y.Z-{platform}-{arch}
+npm run package:tarball    # -> dist/tarball/tshrink.tgz
+npm run package:binaries   # -> dist/binaries/tshrink-{platform}-{arch}
 npm run package:all        # all of the above
 ```
 
