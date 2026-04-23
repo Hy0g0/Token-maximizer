@@ -1,0 +1,181 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["package.json"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g. v0.2.0). Leave empty to use package.json version."
+        required: false
+        type: string
+
+jobs:
+  detect-version:
+    name: Detect version bump
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - id: check
+        name: Compare package.json version against previous commit
+        run: |
+          set -euo pipefail
+          CURRENT=$(node -p "require('./package.json').version")
+          TAG="v${CURRENT}"
+
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+            CURRENT="${TAG#v}"
+            echo "Manual dispatch: releasing $TAG"
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "version=$CURRENT" >> "$GITHUB_OUTPUT"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git show HEAD~1:package.json > /tmp/prev.json 2>/dev/null; then
+            PREV=$(node -p "require('/tmp/prev.json').version")
+          else
+            PREV=""
+          fi
+
+          echo "Previous version: ${PREV:-<none>}"
+          echo "Current version:  $CURRENT"
+
+          if [ "$CURRENT" != "$PREV" ]; then
+            if git rev-parse "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "Tag $TAG already exists on remote — skipping."
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "Version bumped — releasing $TAG"
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
+              echo "version=$CURRENT" >> "$GITHUB_OUTPUT"
+              echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Version unchanged — no release."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build artifacts
+    needs: detect-version
+    if: needs.detect-version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build all artifacts (bundle + tarball + binaries)
+        run: npm run package:all
+
+      - name: List built artifacts
+        run: ls -lh dist/tarball dist/binaries
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tshrink-release-${{ needs.detect-version.outputs.version }}
+          path: |
+            dist/tarball/*.tgz
+            dist/binaries/*
+
+  release:
+    name: Tag & publish GitHub Release
+    needs: [detect-version, build]
+    if: needs.detect-version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tshrink-release-${{ needs.detect-version.outputs.version }}
+          path: artifacts/
+
+      - name: Create git tag
+        env:
+          TAG: ${{ needs.detect-version.outputs.tag }}
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.detect-version.outputs.tag }}
+          VERSION: ${{ needs.detect-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Flatten artifact directory structure
+          mkdir -p release-files
+          find artifacts -type f -exec cp {} release-files/ \;
+          ls -lh release-files/
+
+          NOTES_FILE=$(mktemp)
+          {
+            echo "## tshrink ${TAG}"
+            echo
+            echo "### Install"
+            echo
+            echo "**Standalone binary** (no Node.js required):"
+            echo
+            echo '```bash'
+            echo "# macOS (Apple Silicon)"
+            echo "curl -L https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/tshrink-${TAG}-macos-arm64 -o tshrink"
+            echo "chmod +x tshrink && ./tshrink --help"
+            echo '```'
+            echo
+            echo "**Tarball** (Node.js 20+ required):"
+            echo
+            echo '```bash'
+            echo "npm install -g https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/tshrink-${TAG}.tgz"
+            echo '```'
+            echo
+            echo "### Assets"
+            echo
+            echo "| File | Platform |"
+            echo "| --- | --- |"
+            for f in release-files/tshrink-*; do
+              name=$(basename "$f")
+              case "$name" in
+                *macos-arm64*)  plat="macOS (Apple Silicon)" ;;
+                *macos-x64*)    plat="macOS (Intel)" ;;
+                *linux-arm64*)  plat="Linux (arm64)" ;;
+                *linux-x64*)    plat="Linux (x64)" ;;
+                *win-x64*)      plat="Windows (x64)" ;;
+                *.tgz)          plat="npm tarball (cross-platform)" ;;
+                *)              plat="—" ;;
+              esac
+              echo "| \`${name}\` | ${plat} |"
+            done
+          } > "$NOTES_FILE"
+
+          gh release create "$TAG" \
+            --title "tshrink ${TAG}" \
+            --notes-file "$NOTES_FILE" \
+            release-files/*
