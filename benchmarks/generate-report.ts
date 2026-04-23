@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DensityResult, RoundTripResult, LangRanking } from "../src/types.js";
+import { groupBy } from "./lib/shared.js";
 
 const RESULTS_DIR = join(import.meta.dirname, "..", "results");
 
@@ -298,15 +299,6 @@ function mdTable(headers: string[], rows: string[][]): string {
     .map((r) => "| " + r.map((c, i) => (c ?? "").padEnd(widths[i])).join(" | ") + " |")
     .join("\n");
   return `${hdr}\n${sep}\n${body}`;
-}
-
-function groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]> {
-  const groups: Record<string, T[]> = {};
-  for (const item of items) {
-    const k = key(item);
-    (groups[k] ??= []).push(item);
-  }
-  return groups;
 }
 
 function main() {

@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { printTable, writeResults } from "../src/output.js";
 import type { DensityResult, LangRanking } from "../src/types.js";
+import { groupBy } from "./lib/shared.js";
 
 const RESULTS_DIR = join(import.meta.dirname, "..", "results");
 const DENSITY_FILE = join(RESULTS_DIR, "density-audit.json");
@@ -14,15 +15,6 @@ function loadDensityResults(): DensityResult[] {
     process.exit(1);
   }
   return JSON.parse(readFileSync(DENSITY_FILE, "utf-8")) as DensityResult[];
-}
-
-function groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]> {
-  const groups: Record<string, T[]> = {};
-  for (const item of items) {
-    const k = key(item);
-    (groups[k] ??= []).push(item);
-  }
-  return groups;
 }
 
 function avgRecord(records: Record<string, number>[]): Record<string, number> {

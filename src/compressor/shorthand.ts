@@ -1,5 +1,6 @@
 import type { Compressor, CompressResult } from "./index.js";
 import { getConfig } from "../config.js";
+import { ollamaChat } from "../ollama-chat.js";
 
 const SYSTEM_PROMPT = `You are a text abbreviator. Convert the input into the shortest possible shorthand that an LLM can still understand.
 
@@ -31,37 +32,15 @@ export function createShorthandCompressor(model?: string): Compressor {
     name: `shorthand/${resolvedModel}`,
 
     async compress(text: string): Promise<CompressResult> {
-      const resp = await fetch(`${config.ollamaHost}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: resolvedModel,
-          stream: false,
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            {
-              role: "user",
-              content: text,
-            },
-          ],
-        }),
-        signal: AbortSignal.timeout(180_000),
-      });
+      const result = await ollamaChat(
+        [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: text },
+        ],
+        { model: resolvedModel },
+      );
 
-      if (!resp.ok) {
-        throw new Error(
-          `Ollama shorthand failed (${resp.status}): ${await resp.text()}`,
-        );
-      }
-
-      const data = (await resp.json()) as {
-        message: { content: string };
-      };
-
-      return {
-        text: data.message.content.trim(),
-        removals: ["shorthand"],
-      };
+      return { text: result, removals: ["shorthand"] };
     },
   };
 }

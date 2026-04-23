@@ -9,7 +9,8 @@ import { PROMPT_CODE } from "../src/compressor/index.js";
 import { createOllamaEmbedder } from "../src/embeddings/ollama.js";
 import { cosineSimilarity } from "../src/similarity.js";
 import { writeResults } from "../src/output.js";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendToComparisons, today, avg, median, percentile } from "./lib/shared.js";
+import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -88,17 +89,7 @@ async function main() {
 
   const savings = results.map((r) => r.savings);
   const sims = results.map((r) => r.similarity * 100);
-
-  const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
-  const median = (arr: number[]) => {
-    const sorted = [...arr].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  };
-  const p = (arr: number[], pct: number) => {
-    const sorted = [...arr].sort((a, b) => a - b);
-    return sorted[Math.floor(sorted.length * pct / 100)];
-  };
+  const p = percentile;
 
   console.log(`  Prompts processed: ${results.length} / ${prompts.length} (${errors} errors)\n`);
   console.log("  TOKEN SAVINGS (o200k_base):");
@@ -141,8 +132,7 @@ async function main() {
   console.log(`\n  LLM compression skipped: ${llmSkipped.length}/${results.length} (safety floor triggered)`);
 
   // Append to COMPARISONS.md
-  const compPath = join(__dirname, "..", "results", "COMPARISONS.md");
-  const now = new Date().toISOString().split("T")[0];
+  const now = today();
   let md = `\n\n---\n\n### Scale Test — 150 Stack Overflow Questions (${now})\n\n`;
   md += `| Parameter | Value |\n|-----------|-------|\n`;
   md += `| Pipeline model | qwen2.5:0.5b (397MB) |\n`;
@@ -172,9 +162,7 @@ async function main() {
   md += `    bar [${simBuckets.slice(0, -1).map((lo, i) => sims.filter((s) => s >= lo && s < simBuckets[i + 1]).length).join(", ")}]\n`;
   md += `\`\`\`\n`;
 
-  const existing = readFileSync(compPath, "utf-8");
-  writeFileSync(compPath, existing + md);
-  console.log(`\nResults appended to results/COMPARISONS.md`);
+  appendToComparisons(md);
 
   writeResults("scale-test.json", {
     summary: {

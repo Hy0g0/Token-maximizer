@@ -5,16 +5,12 @@
 
 import { createPipeline } from "../src/pipeline.js";
 import { PROMPT_CONSERVATIVE, PROMPT_CODE } from "../src/compressor/index.js";
-import { getConfig } from "../src/config.js";
 import { createTiktokenTokenizer } from "../src/tokenizers/tiktoken.js";
 import { createOllamaEmbedder } from "../src/embeddings/ollama.js";
 import { cosineSimilarity } from "../src/similarity.js";
 import { writeResults } from "../src/output.js";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { ollamaGenerate, appendToComparisons, today } from "./lib/shared.js";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const CONCISE_SUFFIX = "\n\nBe concise.";
 
 const CODE_PROMPTS = [
@@ -49,36 +45,7 @@ interface TestResult {
   responseSimilarity: number;
 }
 
-async function askOllama(
-  prompt: string,
-): Promise<{ response: string; promptTokens: number; responseTokens: number }> {
-  const config = getConfig();
-  const resp = await fetch(`${config.ollamaHost}/api/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: config.ollamaBenchModel,
-      prompt,
-      stream: false,
-      options: { num_predict: 300 },
-    }),
-    signal: AbortSignal.timeout(180_000),
-  });
-
-  if (!resp.ok) throw new Error(`Ollama failed: ${resp.status}`);
-
-  const data = (await resp.json()) as {
-    response: string;
-    prompt_eval_count?: number;
-    eval_count?: number;
-  };
-
-  return {
-    response: data.response.trim(),
-    promptTokens: data.prompt_eval_count ?? 0,
-    responseTokens: data.eval_count ?? 0,
-  };
-}
+const askOllama = (prompt: string) => ollamaGenerate(prompt, { numPredict: 300 });
 
 interface PipelineVariant {
   name: string;
@@ -210,8 +177,7 @@ async function main() {
   }
 
   // Append to COMPARISONS.md
-  const compPath = join(__dirname, "..", "results", "COMPARISONS.md");
-  const now = new Date().toISOString().split("T")[0];
+  const now = today();
   let md = `\n\n---\n\n### Code Prompt A/B Test (${now})\n\n`;
   md += `| Parameter | Value |\n|-----------|-------|\n`;
   md += `| Pipeline model | qwen2.5:0.5b (397MB) |\n`;
@@ -233,10 +199,7 @@ async function main() {
     }
   }
 
-  const existing = readFileSync(compPath, "utf-8");
-  writeFileSync(compPath, existing + md);
-  console.log(`\nResults appended to results/COMPARISONS.md`);
-
+  appendToComparisons(md);
   writeResults("code-test.json", allResults);
 }
 

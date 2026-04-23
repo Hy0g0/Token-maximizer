@@ -199,11 +199,68 @@ src/
     ollama.ts              # 🦙 Ollama LLM translation (fallback)
   embeddings/
     ollama.ts              # 📐 Embedding vectors for similarity scoring
+  ollama-chat.ts           # 🔗 Shared Ollama chat helper
   similarity.ts            # 📏 Cosine similarity
   config.ts                # ⚙️ Environment config
-benchmarks/                # 🧪 All benchmark scripts
+benchmarks/
+  lib/shared.ts            # 🛠️ Shared benchmark utilities
+  *.ts                     # 🧪 Individual benchmark scripts
+hooks/
+  claude-code-hook.sh      # 🔌 Claude Code UserPromptSubmit hook
+  tshrink-pipe.sh          # 🔗 Shell pipe helper
 corpus/                    # 📄 Test prompts
 results/                   # 📊 Benchmark output + reports
+```
+
+---
+
+## 🔌 Integrations
+
+### Claude Code Hook
+
+TokenMaximizer can run automatically on every prompt you submit in Claude Code.
+It adds token savings info as context without modifying your prompt.
+
+Add to `~/.claude/settings.json` or `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/Token-maximizer/hooks/claude-code-hook.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Shell Pipe (any LLM CLI)
+
+Compress prompts before piping to any LLM:
+
+```bash
+# Claude Code headless
+tshrink "Could you please write a sorting algorithm?" | claude -p
+
+# Ollama
+tshrink "Explain React hooks in detail please" | ollama run qwen2.5
+
+# Any CLI that reads stdin
+tshrink -f prompt.txt | your-llm-cli
+```
+
+Add a shell alias for convenience:
+
+```bash
+# ~/.zshrc or ~/.bashrc
+alias tp='tshrink'
 ```
 
 ---
@@ -231,6 +288,7 @@ Full results are in [`results/REPORT.md`](results/REPORT.md).
 - [x] 🎛️ Phase 2.7 — Parameter tuning ([results](results/COMPARISONS.md))
 - [x] 🎯 Phase 2.8 — "Be concise" stage + code-aware defaults
 - [x] 💻 Phase 3 — CLI tool (`tshrink`)
+- [x] 🔌 Phase 3.5 — Claude Code hook + shell integration
 - [ ] 🧩 Phase 4 — VS Code / Cursor extension
 - [ ] 🔁 Phase 5 — Recursive conversation summarizer
 

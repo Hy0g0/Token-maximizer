@@ -1,25 +1,12 @@
 import { loadCorpus } from "../src/corpus.js";
-import { createOllamaTranslator } from "../src/translators/ollama.js";
-import { createLibreTranslator } from "../src/translators/libretranslate.js";
 import { createOllamaEmbedder } from "../src/embeddings/ollama.js";
 import { cosineSimilarity } from "../src/similarity.js";
 import { printTable, writeResults } from "../src/output.js";
-import type { Translator, RoundTripResult } from "../src/types.js";
+import type { RoundTripResult } from "../src/types.js";
+import { pickTranslator } from "./lib/shared.js";
 
 const TARGET_LANG = "zh";
 const QUALITY_THRESHOLD = 0.85;
-
-async function pickTranslator(): Promise<Translator> {
-  try {
-    const libre = createLibreTranslator();
-    await libre.translate("hello", "en", "zh");
-    console.log("Using LibreTranslate (dedicated translation engine)\n");
-    return libre;
-  } catch {
-    console.log("LibreTranslate not available, falling back to Ollama\n");
-  }
-  return createOllamaTranslator();
-}
 
 async function main() {
   console.log("=== Round-Trip Quality Test (EN → ZH → EN) ===\n");

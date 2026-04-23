@@ -7,6 +7,7 @@
 import { createTiktokenTokenizer } from "../src/tokenizers/tiktoken.js";
 import { getConfig } from "../src/config.js";
 import { printTable, writeResults } from "../src/output.js";
+import { getOllamaTokenCount, groupBy } from "./lib/shared.js";
 
 const LIBRE_LANG_MAP: Record<string, string> = {
   zh: "zh-Hans",
@@ -53,27 +54,6 @@ async function translate(text: string, from: string, to: string): Promise<string
   if (!resp.ok) throw new Error(`Translation failed: ${resp.status}`);
   const data = (await resp.json()) as { translatedText: string };
   return data.translatedText;
-}
-
-async function getOllamaTokenCount(text: string): Promise<number> {
-  const config = getConfig();
-  try {
-    const resp = await fetch(`${config.ollamaHost}/api/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: config.ollamaBenchModel,
-        prompt: text,
-        stream: false,
-        options: { num_predict: 1 },
-      }),
-    });
-    if (!resp.ok) return -1;
-    const data = (await resp.json()) as { prompt_eval_count?: number };
-    return data.prompt_eval_count ?? -1;
-  } catch {
-    return -1;
-  }
 }
 
 interface LangResult {

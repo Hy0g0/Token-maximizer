@@ -1,5 +1,6 @@
 import type { Compressor, CompressResult } from "./index.js";
 import { getConfig } from "../config.js";
+import { ollamaChat } from "../ollama-chat.js";
 
 export const PROMPT_AGGRESSIVE = `You are a prompt compressor. Your ONLY job is to make the user's text shorter while preserving its EXACT meaning and intent.
 
@@ -46,39 +47,15 @@ export function createLlmCompressor(model?: string, systemPrompt?: string): Comp
     name: `llm/${resolvedModel}`,
 
     async compress(text: string): Promise<CompressResult> {
-      const resp = await fetch(`${config.ollamaHost}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: resolvedModel,
-          stream: false,
-          messages: [
-            { role: "system", content: prompt },
-            {
-              role: "user",
-              content: `Compress this text to use fewer words while keeping the same meaning:\n\n${text}`,
-            },
-          ],
-        }),
-        signal: AbortSignal.timeout(180_000),
-      });
+      const compressed = await ollamaChat(
+        [
+          { role: "system", content: prompt },
+          { role: "user", content: `Compress this text to use fewer words while keeping the same meaning:\n\n${text}` },
+        ],
+        { model: resolvedModel },
+      );
 
-      if (!resp.ok) {
-        throw new Error(
-          `Ollama LLM compress failed (${resp.status}): ${await resp.text()}`,
-        );
-      }
-
-      const data = (await resp.json()) as {
-        message: { content: string };
-      };
-
-      const compressed = data.message.content.trim();
-
-      return {
-        text: compressed,
-        removals: ["llm-rewrite"],
-      };
+      return { text: compressed, removals: ["llm-rewrite"] };
     },
   };
 }

@@ -12,11 +12,7 @@ import {
 import { createOllamaEmbedder } from "../src/embeddings/ollama.js";
 import { cosineSimilarity } from "../src/similarity.js";
 import { writeResults } from "../src/output.js";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
+import { appendToComparisons, today } from "./lib/shared.js";
 
 const PROMPTS = [
   "Could you please refactor the following function by extracting the validation logic into a separate helper method? I would like you to ensure the extracted method is reusable and has proper error handling. Thanks in advance!",
@@ -160,8 +156,7 @@ async function main() {
   }
 
   // Append to COMPARISONS.md
-  const compPath = join(__dirname, "..", "results", "COMPARISONS.md");
-  const now = new Date().toISOString().split("T")[0];
+  const now = today();
   let mdBlock = `\n\n---\n\n### A/B Test — Compression Prompt Comparison (${now})\n\n`;
   mdBlock += `| Parameter | Value |\n|-----------|-------|\n`;
   mdBlock += `| Pipeline model | qwen2.5:0.5b (397MB) |\n`;
@@ -175,10 +170,7 @@ async function main() {
   }
   mdBlock += `\n**Best tradeoff**: *(to be determined after review)*\n`;
 
-  const existing = readFileSync(compPath, "utf-8");
-  writeFileSync(compPath, existing + mdBlock);
-  console.log(`\nResults appended to results/COMPARISONS.md`);
-
+  appendToComparisons(mdBlock);
   writeResults("ab-test.json", allVariantResults);
 }
 

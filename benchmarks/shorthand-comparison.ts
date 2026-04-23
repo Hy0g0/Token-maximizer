@@ -14,13 +14,8 @@
 import { createPipeline } from "../src/pipeline.js";
 import { PROMPT_CONSERVATIVE } from "../src/compressor/index.js";
 import { createTiktokenTokenizer } from "../src/tokenizers/tiktoken.js";
-import { getConfig } from "../src/config.js";
 import { printTable, writeResults } from "../src/output.js";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
+import { ollamaGenerate, appendToComparisons, today } from "./lib/shared.js";
 
 const PROMPTS = [
   "Could you please explain how to fix a race condition in my Node.js application? Basically, two concurrent requests are reading and writing to the same database row. I think that this is really causing issues in production. Thank you!",
@@ -40,33 +35,7 @@ interface TestResult {
   totalTokens: number;
 }
 
-async function askOllama(prompt: string): Promise<{ response: string; promptTokens: number; responseTokens: number }> {
-  const config = getConfig();
-  const resp = await fetch(`${config.ollamaHost}/api/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: config.ollamaBenchModel,
-      prompt,
-      stream: false,
-      options: { num_predict: 200 },
-    }),
-  });
-
-  if (!resp.ok) throw new Error(`Ollama failed: ${resp.status}`);
-
-  const data = (await resp.json()) as {
-    response: string;
-    prompt_eval_count?: number;
-    eval_count?: number;
-  };
-
-  return {
-    response: data.response.trim(),
-    promptTokens: data.prompt_eval_count ?? 0,
-    responseTokens: data.eval_count ?? 0,
-  };
-}
+const askOllama = (prompt: string) => ollamaGenerate(prompt, { numPredict: 200 });
 
 async function main() {
   console.log("╔══════════════════════════════════════════════════════════════════════╗");
@@ -170,8 +139,7 @@ async function main() {
   writeResults("shorthand-comparison.json", results);
 
   // Append to COMPARISONS.md
-  const compPath = join(__dirname, "..", "results", "COMPARISONS.md");
-  const now = new Date().toISOString().split("T")[0];
+  const now = today();
   let mdBlock = `\n\n---\n\n### Output Token Test — "Be Concise" Instruction (${now})\n\n`;
   mdBlock += `| Parameter | Value |\n|-----------|-------|\n`;
   mdBlock += `| Pipeline model | qwen2.5:0.5b (397MB) |\n`;
@@ -192,9 +160,7 @@ async function main() {
     mdBlock += `| ${name} | ${avgIn} | ${avgOut} | ${avgTotal} | ${savings} |\n`;
   }
 
-  const existing = readFileSync(compPath, "utf-8");
-  writeFileSync(compPath, existing + mdBlock);
-  console.log("\nResults appended to results/COMPARISONS.md\n");
+  appendToComparisons(mdBlock);
 }
 
 main().catch((err) => {

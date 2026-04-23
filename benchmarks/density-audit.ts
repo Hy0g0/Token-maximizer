@@ -1,36 +1,11 @@
 import { loadCorpus } from "../src/corpus.js";
 import { createTiktokenTokenizer } from "../src/tokenizers/tiktoken.js";
 import { createOllamaTokenizer } from "../src/tokenizers/ollama.js";
-import { createOllamaTranslator } from "../src/translators/ollama.js";
-import { createLibreTranslator } from "../src/translators/libretranslate.js";
 import { printTable, writeResults } from "../src/output.js";
-import type { Tokenizer, Translator, DensityResult } from "../src/types.js";
+import type { Tokenizer, DensityResult } from "../src/types.js";
+import { countWithAll, pickTranslator } from "./lib/shared.js";
 
 const TARGET_LANGS = ["zh", "ko", "ja"];
-
-async function countWithAll(
-  tokenizers: Tokenizer[],
-  text: string,
-): Promise<Record<string, number>> {
-  const counts: Record<string, number> = {};
-  for (const tok of tokenizers) {
-    counts[tok.name] = await tok.countTokens(text);
-  }
-  return counts;
-}
-
-async function pickTranslator(): Promise<Translator> {
-  // Prefer LibreTranslate if available (dedicated translation, no elaboration)
-  try {
-    const libre = createLibreTranslator();
-    await libre.translate("hello", "en", "zh");
-    console.log("Using LibreTranslate (dedicated translation engine)\n");
-    return libre;
-  } catch {
-    console.log("LibreTranslate not available, falling back to Ollama\n");
-  }
-  return createOllamaTranslator();
-}
 
 async function main() {
   console.log("=== Token Density Audit ===\n");

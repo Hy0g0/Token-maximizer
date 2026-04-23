@@ -9,8 +9,8 @@
 
 import { createTiktokenTokenizer } from "../src/tokenizers/tiktoken.js";
 import { createLibreTranslator } from "../src/translators/libretranslate.js";
-import { getConfig } from "../src/config.js";
 import { printTable, writeResults } from "../src/output.js";
+import { getOllamaTokenCount } from "./lib/shared.js";
 
 const SAMPLES = [
   "Refactor the following function by extracting the validation logic into a separate helper method. Ensure the extracted method is reusable and has proper error handling.",
@@ -34,27 +34,6 @@ interface TestResult {
   ollamaNative: { en: number; zh: number; savings: number } | null;
   charsPerTokenEn: number;
   charsPerTokenZh: number;
-}
-
-async function getOllamaTokenCount(text: string): Promise<number> {
-  const config = getConfig();
-  try {
-    const resp = await fetch(`${config.ollamaHost}/api/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: config.ollamaBenchModel,
-        prompt: text,
-        stream: false,
-        options: { num_predict: 1 },
-      }),
-    });
-    if (!resp.ok) return -1;
-    const data = (await resp.json()) as { prompt_eval_count?: number };
-    return data.prompt_eval_count ?? -1;
-  } catch {
-    return -1;
-  }
 }
 
 async function main() {
