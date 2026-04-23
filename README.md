@@ -7,7 +7,8 @@
 **An open-source prompt optimizer that reduces LLM API costs through
 automatic translation to English and intelligent prompt compression.**
 
-[![Status](https://img.shields.io/badge/status-in%20development-orange)](https://github.com)
+[![CI](https://github.com/Hy0g0/Token-maximizer/actions/workflows/ci.yml/badge.svg)](https://github.com/Hy0g0/Token-maximizer/actions/workflows/ci.yml)
+[![Release](https://github.com/Hy0g0/Token-maximizer/actions/workflows/release.yml/badge.svg)](https://github.com/Hy0g0/Token-maximizer/actions/workflows/release.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
@@ -102,8 +103,26 @@ User prompt (any language)
 
 ### Install
 
+#### Option A — Standalone binary (no Node.js required)
+
+Download the binary for your platform from the [latest release](https://github.com/Hy0g0/Token-maximizer/releases/latest):
+
 ```bash
-git clone https://github.com/your-user/Token-maximizer.git
+# macOS (Apple Silicon)
+curl -L https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink-v0.1.0-macos-arm64 -o tshrink
+chmod +x tshrink && ./tshrink --help
+```
+
+#### Option B — npm tarball (Node.js 20+ required)
+
+```bash
+npm install -g https://github.com/Hy0g0/Token-maximizer/releases/latest/download/tshrink-v0.1.0.tgz
+```
+
+#### Option C — From source (for development)
+
+```bash
+git clone git@github.com:Hy0g0/Token-maximizer.git
 cd Token-maximizer
 npm install
 cp .env.example .env
@@ -205,9 +224,21 @@ src/
 benchmarks/
   lib/shared.ts            # 🛠️ Shared benchmark utilities
   *.ts                     # 🧪 Individual benchmark scripts
+tests/
+  rules.test.ts            # ✅ Rule compressor unit tests
+  similarity.test.ts       # ✅ Cosine similarity unit tests
+  tokenizer.test.ts        # ✅ Tiktoken tokenizer tests
+  pipeline.test.ts         # ✅ Offline pipeline integration tests
+  cli.test.ts              # ✅ CLI smoke tests
 hooks/
   claude-code-hook.sh      # 🔌 Claude Code UserPromptSubmit hook
   tshrink-pipe.sh          # 🔗 Shell pipe helper
+scripts/
+  build-tarball.mjs        # 📦 Builds the distributable npm tarball
+  build-binaries.mjs       # 🖥️  Builds standalone binaries via @yao-pkg/pkg
+.github/workflows/
+  ci.yml                   # 🤖 Test + typecheck on every PR/push
+  release.yml              # 🚀 Auto-release on package.json version bump
 corpus/                    # 📄 Test prompts
 results/                   # 📊 Benchmark output + reports
 ```
@@ -279,6 +310,52 @@ Full results are in [`results/REPORT.md`](results/REPORT.md).
 
 ---
 
+## 🚀 Releases & CI/CD
+
+This project uses GitHub Actions for both continuous integration and automated releases.
+
+### Continuous Integration (`.github/workflows/ci.yml`)
+
+Runs on every PR and push to `main`:
+
+- ✅ TypeScript typecheck (`tsc --noEmit`)
+- ✅ Unit & integration tests (`node:test` via `tsx`) — 40+ assertions across rule compression, similarity, tokenizers, the offline pipeline and the CLI
+- ✅ Verifies the production bundle builds and runs end-to-end (no Ollama / LibreTranslate required)
+
+### Continuous Deployment (`.github/workflows/release.yml`)
+
+The single source of truth for the version is the `version` field in `package.json`. The release pipeline:
+
+1. **On every push to `main`** — diffs the new vs previous `package.json`. If the version changed, a release is triggered.
+2. **Builds three artifact types**:
+   - 📦 npm-installable tarball (~40 KB) — `tshrink-vX.Y.Z.tgz`
+   - 🖥️  Standalone binaries (~50–65 MB each) for macOS (x64+arm64), Linux (x64+arm64) and Windows (x64) — built with `@yao-pkg/pkg`
+3. **Tags & publishes**:
+   - Creates a git tag `vX.Y.Z`
+   - Creates a GitHub Release with all artifacts attached and ready-to-paste install commands
+
+#### Cutting a release
+
+```bash
+# Bump the version (patch / minor / major)
+npm version patch                 # 0.1.0 -> 0.1.1
+git push origin main --follow-tags
+# The release workflow detects the bump, builds artifacts, tags & publishes.
+```
+
+You can also trigger a release manually via **Actions → Release → Run workflow**.
+
+### Local artifact builds
+
+```bash
+npm run bundle             # esbuild -> dist/bundle/tshrink.cjs (~160 KB)
+npm run package:tarball    # -> dist/tarball/tshrink-vX.Y.Z.tgz
+npm run package:binaries   # -> dist/binaries/tshrink-vX.Y.Z-{platform}-{arch}
+npm run package:all        # all of the above
+```
+
+---
+
 ## 🗺️ Roadmap
 
 - [x] 🔬 Phase 1 — Benchmarking & research (hypothesis disproven)
@@ -289,6 +366,7 @@ Full results are in [`results/REPORT.md`](results/REPORT.md).
 - [x] 🎯 Phase 2.8 — "Be concise" stage + code-aware defaults
 - [x] 💻 Phase 3 — CLI tool (`tshrink`)
 - [x] 🔌 Phase 3.5 — Claude Code hook + shell integration
+- [x] 🚀 Phase 4.1 — CI (tests + typecheck) + CD (auto-release on `package.json` version bump)
 - [ ] 🧩 Phase 4 — VS Code / Cursor extension
 - [ ] 🔁 Phase 5 — Recursive conversation summarizer
 

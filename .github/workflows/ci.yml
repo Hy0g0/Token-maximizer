@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    name: Lint, typecheck & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Verify CLI bundle builds
+        run: npm run bundle
+
+      - name: Verify CLI bundle runs
+        run: |
+          OUT=$(node dist/bundle/tshrink.cjs --no-llm --no-translate "Could you please refactor my code. Thanks!")
+          echo "Output: $OUT"
+          echo "$OUT" | grep -q "Refactor my code" || (echo "Bundle output unexpected" && exit 1)
+          echo "$OUT" | grep -q "Be concise" || (echo "Concise suffix missing" && exit 1)

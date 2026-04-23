@@ -8,6 +8,12 @@
   },
   "scripts": {
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=cjs --outfile=dist/bundle/tshrink.cjs --external:tiktoken --target=node20",
+    "package:tarball": "node scripts/build-tarball.mjs",
+    "package:binaries": "node scripts/build-binaries.mjs",
+    "package:all": "npm run bundle && npm run package:tarball && npm run package:binaries",
     "bench:density": "tsx benchmarks/density-audit.ts",
     "bench:roundtrip": "tsx benchmarks/round-trip.ts",
     "bench:langs": "tsx benchmarks/lang-selection.ts",
@@ -21,6 +27,8 @@
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^25.6.0",
+    "@yao-pkg/pkg": "^6.18.2",
+    "esbuild": "^0.28.0",
     "tsx": "^4",
     "typescript": "^5"
   },
@@ -28,5 +36,22 @@
     "commander": "^14.0.3",
     "dotenv": "^16",
     "tiktoken": "^1"
+  },
+  "pkg": {
+    "scripts": [
+      "dist/bundle/tshrink.cjs"
+    ],
+    "assets": [
+      "node_modules/tiktoken/tiktoken_bg.wasm",
+      "node_modules/tiktoken/encoders/**/*"
+    ],
+    "targets": [
+      "node20-macos-x64",
+      "node20-macos-arm64",
+      "node20-linux-x64",
+      "node20-linux-arm64",
+      "node20-win-x64"
+    ],
+    "outputPath": "dist/binaries"
   }
 }

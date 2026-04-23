@@ -94,8 +94,10 @@ export function createPipeline(config?: PipelineConfig) {
 
       let current = text;
 
-      // Stage 1: Detect & translate to English
-      const detected = await detectLanguage(text);
+      // Stage 1: Detect & translate to English (skipped entirely if skipTranslation)
+      const detected: DetectResult = options.skipTranslation
+        ? { language: "en", confidence: 0 }
+        : await detectLanguage(text);
       if (!options.skipTranslation && detected.language !== "en") {
         const translated = await translator.translate(
           text,
