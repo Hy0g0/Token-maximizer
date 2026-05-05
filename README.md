@@ -166,24 +166,47 @@ tshrink -c "Write unit tests for my auth module"
 # Rules-only (no LLM, fast)
 tshrink --no-llm "Could you please explain the difference between let and const?"
 
+# Fully offline — no Ollama or LibreTranslate needed (rules + concise suffix only)
+tshrink --offline "I was wondering if you could explain async/await."
+
 # Choose compression strategy
 tshrink -s conservative "Please write a REST API for user management"
 tshrink -s aggressive "I was wondering if you could help me debug this issue"
+
+# Health-check your local services
+tshrink doctor
 ```
 
-**Options:**
+**`compress` command options** (default subcommand):
 
 | Flag | Description |
 |------|-------------|
 | `-s, --strategy <name>` | `code` (default), `aggressive`, `conservative`, `minimal` |
-| `-v, --verbose` | Show pipeline stages and token counts |
+| `-v, --verbose` | Show pipeline stages, token counts, warnings, cache status |
 | `--json` | Output full result as JSON |
 | `-f, --file <path>` | Read prompt from file |
 | `-c, --copy` | Copy result to clipboard |
 | `--no-llm` | Skip LLM compression (rules only, instant) |
 | `--no-translate` | Skip language translation |
 | `--no-concise` | Skip "be concise" suffix |
+| `--no-cache` | Bypass the in-memory LRU cache for this call |
+| `--offline` | Shortcut for `--no-llm --no-translate` (works without Ollama / LibreTranslate) |
 | `--shorthand` | Enable shorthand abbreviation |
+
+**`doctor` command** — checks tiktoken, Ollama and LibreTranslate, reports latency, and tells you which models are pulled. Exits non-zero if any service is unreachable so it can be wired into pre-flight scripts:
+
+```bash
+tshrink doctor              # human-readable
+tshrink doctor --json       # machine-readable
+```
+
+### 🛡️ Reliability
+
+The pipeline degrades gracefully when external services are flaky:
+
+- All Ollama / LibreTranslate calls **retry transient failures** (timeouts, ECONNREFUSED, 5xx) with exponential backoff (250 ms → 2 s, up to 2 retries).
+- If a service stays unreachable, the corresponding stage is **skipped** with a warning in `result.warnings` rather than throwing — so a `tshrink` call with `--offline` works even if you've never installed Ollama, and a regular call still returns a (less compressed) result if Ollama is down.
+- Identical inputs are served from an in-memory **LRU cache** (`cacheCapacity: 256` by default, set to `0` to disable, or use `--no-cache` per call). The cache key includes input + every option that influences the output.
 
 ### 🧪 Run Benchmarks
 
@@ -231,6 +254,9 @@ src/
   embeddings/
     ollama.ts              # 📐 Embedding vectors for similarity scoring
   ollama-chat.ts           # 🔗 Shared Ollama chat helper
+  retry.ts                 # 🔁 Exponential-backoff retry for transient failures
+  cache.ts                 # 💾 LRU prompt cache
+  doctor.ts                # 🩺 Health-check Ollama / LibreTranslate / tiktoken
   similarity.ts            # 📏 Cosine similarity
   config.ts                # ⚙️ Environment config
 benchmarks/
@@ -405,6 +431,7 @@ npm run package:all        # all of the above
 - [x] 🔌 Phase 3.5 — Claude Code hook + shell integration
 - [x] 🚀 Phase 4.1 — CI (tests + typecheck) + CD (auto-release on `package.json` version bump)
 - [x] 🧩 Phase 4 — VS Code / Cursor extension ([details](extension/README.md))
+- [x] 🛡️ Phase 4.2 — Hardening: LRU cache, retry-with-backoff, graceful degradation, `tshrink doctor`
 - [ ] 🔁 Phase 5 — Recursive conversation summarizer
 - [ ] 🛒 Phase 5.1 — Publish extension to the VS Code marketplace + Open VSX
 

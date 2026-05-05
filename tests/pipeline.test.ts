@@ -79,4 +79,49 @@ describe("pipeline (offline mode)", () => {
     const result = await pipeline.optimize("Please refactor my code.", OFFLINE_OPTS);
     assert.equal(result.final, result.stages[result.stages.length - 1].text);
   });
+
+  it("emits an empty warnings array when nothing is wrong", async () => {
+    const pipeline = createPipeline();
+    const result = await pipeline.optimize("Refactor my code.", OFFLINE_OPTS);
+    assert.deepEqual(result.warnings, []);
+  });
+});
+
+describe("pipeline cache", () => {
+  it("returns cacheHit=false on first call, true on identical second call", async () => {
+    const pipeline = createPipeline();
+    const first = await pipeline.optimize("Could you please refactor.", OFFLINE_OPTS);
+    assert.equal(first.cacheHit, false);
+    const second = await pipeline.optimize("Could you please refactor.", OFFLINE_OPTS);
+    assert.equal(second.cacheHit, true);
+    assert.equal(second.final, first.final);
+  });
+
+  it("invalidates cache when options change", async () => {
+    const pipeline = createPipeline();
+    await pipeline.optimize("Could you please refactor.", OFFLINE_OPTS);
+    const noConcise = await pipeline.optimize("Could you please refactor.", {
+      ...OFFLINE_OPTS,
+      skipConcise: true,
+    });
+    assert.equal(noConcise.cacheHit, false);
+  });
+
+  it("noCache: true bypasses the cache", async () => {
+    const pipeline = createPipeline();
+    await pipeline.optimize("Could you please refactor.", OFFLINE_OPTS);
+    const fresh = await pipeline.optimize("Could you please refactor.", {
+      ...OFFLINE_OPTS,
+      noCache: true,
+    });
+    assert.equal(fresh.cacheHit, false);
+  });
+
+  it("cacheCapacity: 0 disables the cache entirely", async () => {
+    const pipeline = createPipeline({ cacheCapacity: 0 });
+    const first = await pipeline.optimize("Refactor my code.", OFFLINE_OPTS);
+    const second = await pipeline.optimize("Refactor my code.", OFFLINE_OPTS);
+    assert.equal(first.cacheHit, false);
+    assert.equal(second.cacheHit, false);
+  });
 });
