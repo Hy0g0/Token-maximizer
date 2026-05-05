@@ -1,5 +1,6 @@
 import type { Translator } from "../types.js";
 import { getConfig } from "../config.js";
+import { withRetry } from "../retry.js";
 
 const LANG_CODE_MAP: Record<string, string> = {
   zh: "zh-Hans",
@@ -20,25 +21,31 @@ export function createLibreTranslator(): Translator {
       from: string,
       to: string,
     ): Promise<string> {
-      const resp = await fetch(`${config.libreTranslateUrl}/translate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          q: text,
-          source: mapLangCode(from),
-          target: mapLangCode(to),
-          format: "text",
-        }),
-      });
+      return withRetry(
+        async () => {
+          const resp = await fetch(`${config.libreTranslateUrl}/translate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              q: text,
+              source: mapLangCode(from),
+              target: mapLangCode(to),
+              format: "text",
+            }),
+            signal: AbortSignal.timeout(30_000),
+          });
 
-      if (!resp.ok) {
-        throw new Error(
-          `LibreTranslate failed (${resp.status}): ${await resp.text()}`,
-        );
-      }
+          if (!resp.ok) {
+            throw new Error(
+              `LibreTranslate failed (HTTP ${resp.status}): ${await resp.text()}`,
+            );
+          }
 
-      const data = (await resp.json()) as { translatedText: string };
-      return data.translatedText.trim();
+          const data = (await resp.json()) as { translatedText: string };
+          return data.translatedText.trim();
+        },
+        { attempts: 2 },
+      );
     },
   };
 }

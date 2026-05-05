@@ -16,11 +16,20 @@ function runCli(args: string[], input?: string) {
 }
 
 describe("tshrink CLI (offline)", () => {
-  it("prints help with --help", () => {
+  it("prints top-level help with --help", () => {
     const result = runCli(["--help"]);
     assert.equal(result.status, 0);
     assert.ok(result.stdout.includes("tshrink"));
+    assert.ok(result.stdout.includes("compress"));
+    assert.ok(result.stdout.includes("doctor"));
+  });
+
+  it("prints subcommand help with `compress --help`", () => {
+    const result = runCli(["compress", "--help"]);
+    assert.equal(result.status, 0);
     assert.ok(result.stdout.includes("--strategy"));
+    assert.ok(result.stdout.includes("--offline"));
+    assert.ok(result.stdout.includes("--no-cache"));
   });
 
   it("prints version with --version", () => {
@@ -91,5 +100,27 @@ describe("tshrink CLI (offline)", () => {
   it("errors on empty input with no args and no stdin", () => {
     const result = runCli(["--no-llm", "--no-translate"], "");
     assert.notEqual(result.status, 0);
+  });
+
+  it("--offline behaves like --no-llm --no-translate", () => {
+    const result = runCli([
+      "--offline",
+      "Could you please refactor this. Thanks!",
+    ]);
+    assert.equal(result.status, 0);
+    assert.ok(!result.stdout.includes("Could you please"));
+    assert.ok(result.stdout.includes("Be concise"));
+  });
+
+  it("doctor --json runs and outputs an array of checks", () => {
+    const result = runCli(["doctor", "--json"]);
+    // exit code is 1 when external services are down (expected in CI),
+    // but the JSON output should still be valid.
+    const data = JSON.parse(result.stdout);
+    assert.ok(Array.isArray(data));
+    assert.ok(data.length >= 3);
+    assert.ok(data.some((c: { name: string }) => /tiktoken/.test(c.name)));
+    assert.ok(data.some((c: { name: string }) => /Ollama/.test(c.name)));
+    assert.ok(data.some((c: { name: string }) => /LibreTranslate/.test(c.name)));
   });
 });

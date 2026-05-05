@@ -9,6 +9,7 @@ import {
   PROMPT_CONSERVATIVE,
   PROMPT_MINIMAL,
 } from "./compressor/index.js";
+import { runDoctor, formatDoctor } from "./doctor.js";
 
 const PROMPT_MAP: Record<string, string> = {
   code: PROMPT_CODE,
@@ -28,7 +29,11 @@ const VERSION =
 const program = new Command()
   .name("tshrink")
   .description("Optimize LLM prompts — translate to English, compress, save tokens")
-  .version(VERSION)
+  .version(VERSION);
+
+program
+  .command("compress", { isDefault: true })
+  .description("compress a prompt (default command)")
   .argument("[prompt]", "prompt text to optimize (reads stdin if omitted)")
   .option("-f, --file <path>", "read prompt from a file")
   .option("-s, --strategy <name>", "compression strategy: code, aggressive, conservative, minimal", "code")
@@ -36,10 +41,26 @@ const program = new Command()
   .option("--no-translate", "skip language translation")
   .option("--no-concise", "skip 'be concise' suffix")
   .option("--shorthand", "enable shorthand abbreviation (off by default)")
+  .option("--offline", "shortcut for --no-llm --no-translate (works without Ollama/LibreTranslate)")
+  .option("--no-cache", "bypass the in-memory prompt cache")
   .option("-v, --verbose", "show pipeline stages and token counts")
   .option("--json", "output full result as JSON")
   .option("-c, --copy", "copy result to clipboard (macOS/Linux)")
   .action(run);
+
+program
+  .command("doctor")
+  .description("check Ollama / LibreTranslate / tiktoken health")
+  .option("--json", "output as JSON")
+  .action(async (opts: Record<string, unknown>) => {
+    const results = await runDoctor();
+    if (opts.json) {
+      console.log(JSON.stringify(results, null, 2));
+    } else {
+      process.stdout.write(formatDoctor(results));
+    }
+    process.exit(results.every((r) => r.ok) ? 0 : 1);
+  });
 
 async function readInput(prompt: string | undefined, file: string | undefined): Promise<string> {
   if (file) {
@@ -82,15 +103,17 @@ async function run(prompt: string | undefined, opts: Record<string, unknown>) {
     minCompressionRatio: 0.25,
   });
 
+  const offline = !!opts.offline;
   const pipelineOpts: PipelineOptions = {
-    skipLlm: opts.llm === false,
-    skipTranslation: opts.translate === false,
+    skipLlm: offline || opts.llm === false,
+    skipTranslation: offline || opts.translate === false,
     skipConcise: opts.concise === false,
     skipShorthand: opts.shorthand ? false : undefined,
+    noCache: opts.cache === false,
   };
 
   if (opts.verbose) {
-    process.stderr.write(`\n  ⚙️  Strategy: ${strategyName}\n`);
+    process.stderr.write(`\n  ⚙️  Strategy: ${strategyName}${offline ? " (offline)" : ""}\n`);
     process.stderr.write(`  📝 Input: ${input.length} chars\n\n`);
   }
 
@@ -114,12 +137,23 @@ async function run(prompt: string | undefined, opts: Record<string, unknown>) {
 
     const savings = result.totalSavings[tokKey];
     const lang = result.detectedLang.language;
-    process.stderr.write(`  🌍 Detected: ${lang}  💰 Savings: ${savings}%\n`);
+    const cached = result.cacheHit ? "  💾 cache hit" : "";
+    process.stderr.write(`  🌍 Detected: ${lang}  💰 Savings: ${savings}%${cached}\n`);
 
     if (result.rulesApplied.length > 0) {
       process.stderr.write(`  ✂️  Rules: ${result.rulesApplied.join(", ")}\n`);
     }
+    if (result.warnings.length > 0) {
+      process.stderr.write(`  ⚠️  Warnings:\n`);
+      for (const w of result.warnings) {
+        process.stderr.write(`     - ${w}\n`);
+      }
+    }
     process.stderr.write("\n");
+  } else if (result.warnings.length > 0) {
+    for (const w of result.warnings) {
+      process.stderr.write(`⚠️  ${w}\n`);
+    }
   }
 
   process.stdout.write(result.final);
